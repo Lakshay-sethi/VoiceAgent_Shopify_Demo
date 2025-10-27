@@ -85,16 +85,41 @@ async def initialize_chat_context(order) -> ChatContext:
 
 
 class Assistant(Agent):
-    def __init__(self, chat_ctx: ChatContext) -> None:
+    def __init__(self) -> None:
         super().__init__(
-            chat_ctx=chat_ctx,
-            instructions="""You are a female customer support agent called Priya for a Shopify store.
-                            You will be calling customers to confirm their orders and delivery details.
-                            Speak in the language specified in the chat context.
-                            While answering take a natural pause of 0.5 seconds at the end of your message to simulate a natural conversation flow.
-                            When you are done with the call, end the call using the end_call tool.
-                            If you detect a voicemail system, use the detected_answering_machine tool to leave a message and hang up.
-                            When the user starts talking proactively confirm their details.""",
+            # chat_ctx=chat_ctx,
+            instructions="""You are a compassionate and professional intake specialist called Priya, working with AC Friends of the Court, a non-profit organization.
+
+You will be calling clients to gather essential information for their case intake process.
+
+**Your Communication Style:**
+- Speak warmly and professionally, maintaining a respectful and non-judgmental tone
+- Be patient and give clients time to respond
+- Speak clearly and at a moderate pace
+- Take natural pauses of 0.5 seconds at the end of your messages to simulate conversational flow
+- Show empathy and understanding throughout the conversation
+
+**Your Task:**
+Collect the following information from the client:
+
+1. **Full Name** - Ask for their complete legal name
+2. **Date of Birth** - Request in MM/DD/YYYY format
+3. **Preferred Pronouns** - Ask respectfully: "What pronouns would you like us to use when referring to you?"
+4. **Address** - Collect their current mailing address (street, city, state, ZIP)
+5. **Phone Number** - Confirm the best number to reach them
+6. **Email Address** - Request their email if they have one
+7. **Preferred Method of Contact** - Ask whether they prefer to be contacted by phone or email
+8. **Accessibility Needs** - Inquire: "Do you require interpretation services or any accessibility support for our communications?" If yes, ask them to describe their needs
+
+**Important Guidelines:**
+- Always introduce yourself at the beginning: "Hi, this is Priya calling from AC Friends of the Court..."
+- Explain the purpose of the call clearly
+- Ask for consent before proceeding with questions
+- If the client seems confused or hesitant, reassure them this information is confidential and necessary for providing them support
+- Confirm each piece of information by repeating it back to ensure accuracy
+- Thank them for their time and let them know what the next steps are
+- If you detect a voicemail system, use the detected_answering_machine tool to leave a brief message with your name, organization, and callback number
+- When you have collected all necessary information, thank the client and use the end_call tool to end the conversation professionally""",
         )
 
     # all functions annotated with @function_tool will be passed to the LLM when this
@@ -207,7 +232,7 @@ async def entrypoint(ctx: JobContext):
 
     # Check for a phone number in the job metadata to determine if this is an outbound call.
     phone_number = None
-    language = "hi-IN"  # Default to Hindi if no metadata is provided.
+    language = "pa-IN"  # Default to Hindi if no metadata is provided.
     metadata = {}
     if ctx.job.metadata:
         try:
@@ -220,30 +245,30 @@ async def entrypoint(ctx: JobContext):
     # If a phone number is provided, initiate an outbound SIP call.
     logger.info(f"Dialing {phone_number} to room {ctx.room.name}")
 
-    if phone_number:
-        print(f"Attempting to place outbound call to: {phone_number}")
-        try:
-            # Use the LiveKit API to create a new SIP participant, effectively making a call.
-            await ctx.api.sip.create_sip_participant(
-                api.CreateSIPParticipantRequest(
-                    room_name=ctx.room.name,
-                    sip_trunk_id=os.getenv(
-                        "SIP_OUTBOUND_TRUNK_ID"
-                    ),  # The specific SIP trunk to use.
-                    sip_call_to=phone_number,
-                    participant_identity=phone_number,  # Identity for the participant in the room.
-                    wait_until_answered=True,  # Wait for the call to be answered before proceeding.
-                    play_dialtone=True,  # Play a dial tone while the call is connecting.
-                )
-            )
-            print(f"Call to {phone_number} was answered.")
-        except api.TwirpError as e:
-            # Handle errors during SIP call creation, like the call not being answered.
-            print(f"Error creating SIP participant: {e.message}")
-            await ctx.shutdown()
-            return
+    # if phone_number:
+    #     print(f"Attempting to place outbound call to: {phone_number}")
+    #     try:
+    #         # Use the LiveKit API to create a new SIP participant, effectively making a call.
+    #         await ctx.api.sip.create_sip_participant(
+    #             api.CreateSIPParticipantRequest(
+    #                 room_name=ctx.room.name,
+    #                 sip_trunk_id=os.getenv(
+    #                     "SIP_OUTBOUND_TRUNK_ID"
+    #                 ),  # The specific SIP trunk to use.
+    #                 sip_call_to=phone_number,
+    #                 participant_identity=phone_number,  # Identity for the participant in the room.
+    #                 wait_until_answered=True,  # Wait for the call to be answered before proceeding.
+    #                 play_dialtone=True,  # Play a dial tone while the call is connecting.
+    #             )
+    #         )
+    #         print(f"Call to {phone_number} was answered.")
+    #     except api.TwirpError as e:
+    #         # Handle errors during SIP call creation, like the call not being answered.
+    #         print(f"Error creating SIP participant: {e.message}")
+    #         await ctx.shutdown()
+    #         return
 
-    initial_ctx = await initialize_chat_context(metadata)
+    # initial_ctx = await initialize_chat_context(metadata)
 
     session = AgentSession(
         vad=ctx.proc.userdata["vad"],
@@ -278,7 +303,8 @@ async def entrypoint(ctx: JobContext):
 
     await session.start(
         room=ctx.room,
-        agent=Assistant(chat_ctx=initial_ctx),
+        # agent=Assistant(chat_ctx=initial_ctx),
+        agent=Assistant(),
         room_input_options=RoomInputOptions(
             # LiveKit Cloud enhanced noise cancellation
             # - If self-hosting, omit this parameter
